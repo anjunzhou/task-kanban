@@ -1,0 +1,1889 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数字生态团队任务看板</title>
+<!-- XLSX 按需加载 -->
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --surface: #fff;
+    --text: #1e293b;
+    --text2: #64748b;
+    --border: #e2e8f0;
+    --red: #ef4444;
+    --red-bg: #fef2f2;
+    --amber: #f59e0b;
+    --amber-bg: #fffbeb;
+    --green: #16a34a;
+    --green-bg: #f0fdf4;
+    --blue: #2563eb;
+    --blue-bg: #eff6ff;
+    --purple: #7c3aed;
+    --purple-bg: #f5f3ff;
+    --radius: 10px;
+    --shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    color: #fff;
+    padding: 16px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .header h1 { font-size: 20px; font-weight: 700; white-space: nowrap; }
+  .header .stats {
+    display: flex;
+    gap: 20px;
+    font-size: 13px;
+    opacity: .85;
+  }
+  .header .stats span { white-space: nowrap; }
+  .header .stats b { color: #fbbf24; }
+
+  /* ── Main Board ── */
+  .board {
+    display: flex;
+    gap: 18px;
+    align-items: flex-start;
+    padding: 20px;
+    min-height: calc(100vh - 64px);
+    overflow-x: auto;
+  }
+
+  .column {
+    min-width: 260px;
+    max-width: 320px;
+    flex-shrink: 0;
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 110px);
+  }
+  .column-head {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: grab;
+    user-select: none;
+    border-radius: 10px 10px 0 0;
+    transition: background .15s;
+  }
+  .column-head:hover { background: #f8fafc; }
+  .column-head:active { cursor: grabbing; }
+  .column-head h3 { font-size: 15px; font-weight: 700; }
+  .column-head .count {
+    font-size: 12px;
+    color: var(--text2);
+    background: var(--bg);
+    padding: 2px 10px;
+    border-radius: 10px;
+  }
+  .column-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* ── Task Card ── */
+  .card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: box-shadow .15s;
+    position: relative;
+    line-height: 1.6;
+  }
+  .card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .card.overdue {
+    border-left: 4px solid var(--red);
+    background: var(--red-bg);
+    box-shadow: 0 0 0 2px rgba(239,68,68,.12);
+  }
+  .card.soon {
+    border-left: 4px solid var(--amber);
+    background: var(--amber-bg);
+  }
+  .card.normal {
+    border-left: 4px solid var(--blue);
+  }
+  .card.completed {
+    opacity: .55;
+    border-left: 4px solid var(--green);
+    background: var(--green-bg);
+  }
+  .card.completed .card-task {
+    text-decoration: line-through;
+  }
+  /* Task text clamp */
+  .card-task {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.6;
+  }
+  /* Preview popup — JS 控制定位 */
+  .card-preview {
+    display: none;
+    position: fixed;
+    background: #1e293b;
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.7;
+    z-index: 9999;
+    box-shadow: 0 8px 24px rgba(0,0,0,.3);
+    white-space: pre-wrap;
+    word-break: break-word;
+    pointer-events: none;
+    max-width: 340px;
+  }
+
+  .card-deadline {
+    font-size: 11px;
+    margin-top: 4px;
+    font-weight: 600;
+  }
+  .card.overdue .card-deadline { color: var(--red); }
+  .card.soon .card-deadline { color: #d97706; }
+  .card.normal .card-deadline { color: var(--text2); }
+  .card.completed .card-deadline { color: var(--green); }
+  .card-progress {
+    font-size: 11px; color: #6366f1; margin-top: 4px; padding: 4px 8px;
+    background: #eef2ff; border-radius: 4px; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.5;
+  }
+
+
+  /* 重要任务标记 - 爆款风格 */
+  .card.important {
+    border-color: #fbbf24;
+    box-shadow: 0 0 0 2px rgba(245,158,11,.18), 0 2px 8px rgba(245,158,11,.1);
+  }
+  .card-important-badge {
+    position: absolute;
+    top: -6px;
+    right: 10px;
+    padding: 3px 12px;
+    background: linear-gradient(135deg, #ff4d4f 0%, #ff7a45 100%);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    border-radius: 0 0 6px 6px;
+    box-shadow: 0 3px 10px rgba(255,77,79,.45), 0 0 20px rgba(255,122,69,.25);
+    letter-spacing: 1px;
+    z-index: 5;
+    animation: burstPulse 1.8s ease-in-out infinite;
+    pointer-events: none;
+    line-height: 1.6;
+  }
+  @keyframes burstPulse {
+    0%, 100% { box-shadow: 0 2px 8px rgba(255,77,79,.45), 0 0 16px rgba(250,173,20,.3); }
+    50%      { box-shadow: 0 2px 12px rgba(255,77,79,.55), 0 0 26px rgba(250,173,20,.5); }
+  }
+  .card.important.overdue { box-shadow: 0 0 0 2px rgba(239,68,68,.25), 0 2px 8px rgba(245,158,11,.1); }
+  .card.important.soon    { box-shadow: 0 0 0 2px rgba(245,158,11,.25), 0 2px 8px rgba(245,158,11,.1); }
+  .card.important.completed { opacity: .6; box-shadow: none; }
+  .card.important.completed .card-important-badge { animation: none; opacity: .5; }
+
+  .card-status {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 8px;
+  }
+  .card.overdue .card-status { background: #fecaca; color: #991b1b; }
+  .card.soon .card-status { background: #fde68a; color: #92400e; }
+  .card.completed .card-status { background: #bbf7d0; color: #166534; }
+
+  /* Drag handle */
+  .card-drag {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    cursor: grab;
+    font-size: 10px;
+    color: var(--text2);
+    user-select: none;
+    opacity: 0;
+    transition: opacity .12s;
+  }
+  .card:hover .card-drag { opacity: 1; }
+  .card:active .card-drag { cursor: grabbing; }
+
+  .card.dragging {
+    opacity: .4;
+    transform: scale(.97);
+  }
+  .card.drag-over {
+    border-top: 3px solid var(--blue);
+    border-radius: 8px 8px 0 0;
+  }
+
+  /* Column drag */
+  .column.dragging-col {
+    opacity: .4;
+  }
+  .column.drag-over-col {
+    border-left: 3px solid var(--blue);
+  }
+
+  .card-actions {
+    margin-top: 8px;
+    display: flex;
+    gap: 8px;
+    font-size: 11px;
+  }
+  .card-actions button {
+    border: 1px solid var(--border);
+    background: #fff;
+    border-radius: 4px;
+    padding: 2px 10px;
+    cursor: pointer;
+    font-size: 11px;
+    font-family: inherit;
+  }
+  .card-actions button:hover { background: var(--bg); }
+  .card-actions .btn-del { color: var(--red); border-color: #fecaca; }
+  .card-actions .btn-del:hover { background: var(--red-bg); }
+
+  /* ── Empty State ── */
+  .empty-board {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: var(--text2);
+    gap: 8px;
+    padding: 60px 20px;
+    text-align: center;
+  }
+  .empty-board .icon { font-size: 48px; }
+  .empty-board p { font-size: 14px; line-height: 1.8; }
+
+  /* ── FAB ── */
+  .fab-wrap {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: grab;
+    user-select: none;
+  }
+  .fab-wrap:active { cursor: grabbing; }
+  .fab-wrap.dragging { cursor: grabbing; }
+
+  .fab-label {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 18px;
+    border-radius: 8px;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(6px) scale(.9);
+    transition: opacity .25s cubic-bezier(.4,0,.2,1), transform .3s cubic-bezier(.34,1.56,.64,1);
+    pointer-events: none;
+    box-shadow: 0 2px 10px rgba(0,0,0,.12);
+  }
+  .fab-wrap:hover .fab-label {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .fab-label:active {
+    transform: translateX(0) scale(.96);
+    transition: transform .1s ease;
+  }
+
+  .fab {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--blue);
+    color: #fff;
+    border: none;
+    font-size: 24px;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(37,99,235,.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: transform .3s cubic-bezier(.34,1.56,.64,1), box-shadow .3s ease, background .3s ease;
+    position: relative;
+  }
+  .fab::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    background: transparent;
+    transition: box-shadow .3s ease;
+  }
+  .fab-wrap:hover .fab {
+    transform: scale(1.08);
+    box-shadow: 0 6px 24px rgba(37,99,235,.5), 0 0 0 8px rgba(37,99,235,.08);
+    background: #3b82f6;
+  }
+  .fab-wrap:hover .fab::after {
+    box-shadow: 0 0 0 4px rgba(37,99,235,.15);
+  }
+  .fab:active {
+    transform: scale(.96);
+    transition: transform .1s ease;
+  }
+
+  /* ── Modal Overlay ── */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,.45);
+    backdrop-filter: blur(2px);
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn .15s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .modal {
+    position: relative;
+    background: var(--surface);
+    border-radius: 16px;
+    width: 720px;
+    max-width: 96vw;
+    padding: 40px 40px 32px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.18);
+    animation: slideUp .2s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .modal h2 {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 28px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .modal-close {
+    position: absolute;
+    top: 16px;
+    right: 20px;
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: transparent;
+    font-size: 22px;
+    color: var(--text2);
+    cursor: pointer;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .15s, color .15s;
+  }
+  .modal-close:hover { background: var(--bg); color: var(--text); }
+  .modal .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+  .modal .form-group label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text2);
+  }
+  .modal .form-group input, .modal .form-group textarea {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 15px;
+    font-family: inherit;
+    outline: none;
+    background: #fff;
+  }
+  .modal .form-group input:focus, .modal .form-group textarea:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(37,99,235,.08);
+  }
+  .modal .form-group input[type="date"],
+  .modal .form-group input[type="time"] {
+    padding: 16px 18px;
+    font-size: 18px;
+    min-height: 60px;
+  }
+  .modal .form-group textarea {
+    height: 80px;
+    resize: none;
+    font-size: 15px;
+    padding: 14px 16px;
+  }
+  .modal .form-row {
+    display: flex;
+    gap: 20px;
+  }
+  .modal .form-row .form-group { flex: 1; }
+  .modal .form-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 22px;
+  }
+  .modal .btn-primary {
+    flex: 1;
+    background: var(--blue);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 14px 0;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .modal .btn-primary:hover { opacity: .92; }
+  .modal .btn-primary:disabled { opacity: .5; cursor: default; }
+  .modal .btn-cancel {
+    background: #fff;
+    color: var(--text2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 26px;
+    font-size: 16px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .modal .btn-cancel:hover { background: var(--bg); }
+
+  /* ── Custom Date Picker ── */
+  .datepicker-popup {
+    position: absolute; top: 100%; left: 0; margin-top: 4px;
+    background: #fff; border: 1px solid var(--border); border-radius: 12px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.12); z-index: 250; padding: 16px;
+    width: 300px; display: none;
+  }
+  .datepicker-popup.show { display: block; }
+  .dp-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .dp-nav { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 6px; background: #fff; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; font-family: inherit; }
+  .dp-nav:hover { background: var(--bg); }
+  .dp-month-year { font-size: 15px; font-weight: 700; user-select: none; }
+  .dp-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 11px; color: var(--text2); font-weight: 600; margin-bottom: 6px; }
+  .dp-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .dp-day { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; font-size: 13px; border-radius: 8px; cursor: pointer; border: none; background: transparent; font-family: inherit; transition: background .12s; }
+  .dp-day:hover { background: var(--blue-bg); }
+  .dp-day.today { font-weight: 800; color: var(--blue); }
+  .dp-day.selected { background: var(--blue); color: #fff; font-weight: 700; }
+  .dp-day.selected.today { background: var(--blue); color: #fff; }
+  .dp-day.other-month { color: #ccc; pointer-events: none; }
+  .dp-quick { display: flex; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .dpq-btn { flex: 1; background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 8px 0; font-size: 12px; font-family: inherit; cursor: pointer; color: var(--text2); transition: all .15s; white-space: nowrap; }
+  .dpq-btn:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-bg); }
+
+  /* ── Important Checkbox ── */
+  .important-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    cursor: pointer;
+    user-select: none;
+    padding: 4px 0;
+  }
+  .important-check input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: #f59e0b;
+    cursor: pointer;
+  }
+
+  /* ── Quick NLP in modal ── */
+  .quick-section {
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  .quick-section .toggle {
+    font-size: 11px;
+    color: var(--text2);
+    cursor: pointer;
+    user-select: none;
+    text-align: center;
+    padding: 4px;
+  }
+  .quick-section .toggle:hover { color: var(--purple); }
+  .quick-section .body { display: none; margin-top: 8px; }
+  .quick-section .body.open { display: block; }
+  .quick-section textarea {
+    width: 100%;
+    height: 52px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-family: inherit;
+    resize: none;
+    outline: none;
+  }
+  .quick-section textarea:focus {
+    border-color: var(--purple);
+    box-shadow: 0 0 0 3px rgba(124,58,237,.08);
+  }
+  .quick-section .qhint {
+    font-size: 10px;
+    color: var(--text2);
+    margin-top: 4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .quick-section .qhint button {
+    background: var(--purple);
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  /* ── Excel Import ── */
+  .import-section {
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  .import-section .toggle {
+    font-size: 11px;
+    color: var(--text2);
+    cursor: pointer;
+    user-select: none;
+    text-align: center;
+    padding: 4px;
+  }
+  .import-section .toggle:hover { color: #16a34a; }
+  .import-section .body { display: none; margin-top: 8px; }
+  .import-section .body.open { display: block; }
+  .import-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .import-row .btn-template {
+    background: #fff;
+    color: #16a34a;
+    border: 1px solid #bbf7d0;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    white-space: nowrap;
+  }
+  .import-row .btn-template:hover { background: #f0fdf4; }
+  .import-row input[type="file"] {
+    font-size: 12px;
+    font-family: inherit;
+  }
+  .import-hint {
+    font-size: 10px;
+    color: var(--text2);
+    margin-top: 6px;
+  }
+
+  /* ── Toast ── */
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 300;
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    animation: toastIn .25s ease;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(-10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+  .toast-ok { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+  .toast-err { background: var(--red-bg); color: #991b1b; border: 1px solid #fecaca; }
+
+  /* ── Responsive ── */
+  @media (max-width: 800px) {
+    .board { flex-direction: column; padding: 12px; }
+    .column { max-width: none; max-height: none; }
+    .fab { bottom: 20px; right: 16px; width: 46px; height: 46px; font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1 id="boardTitle" style="border-radius:4px;padding:2px 6px;transition:background .15s;cursor:default"
+    ondblclick="this.contentEditable=true;this.focus();this.style.cursor='text';this.style.background='rgba(255,255,255,.08)'"
+    onblur="this.contentEditable=false;this.style.cursor='default';this.style.background='transparent';localStorage.setItem('boardTitle',this.textContent)"
+    onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"
+    title="双击编辑标题">📋 数字生态团队任务看板</h1>
+  <div style="display:flex;align-items:center;gap:20px">
+    <div class="stats">
+      <span>待完成: <b id="statPending">0</b></span>
+      <span>已逾期: <b id="statOverdue" style="color:#fca5a5">0</b></span>
+      <span>已完成: <b id="statDone">0</b></span>
+    </div>
+    <span id="liveClock" style="font-size:13px;opacity:.8;white-space:nowrap;font-variant-numeric:tabular-nums"></span>
+    <button onclick="downloadHTML()" style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:6px 14px;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap" title="下载更新后的HTML文件">💾 保存</button>
+    <button onclick="exportExcel()" style="background:rgba(255,255,255,.15);color:#86efac;border:1px solid rgba(255,255,255,.2);border-radius:6px;padding:6px 14px;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap" title="导出全部任务为Excel">📥 导出Excel</button>
+    <button onclick="clearAllTasks()" style="background:rgba(255,255,255,.1);color:#fca5a5;border:1px solid rgba(255,255,255,.15);border-radius:6px;padding:6px 14px;cursor:pointer;font-size:12px;font-family:inherit;white-space:nowrap" title="一键清空所有任务">🗑 清空</button>
+  </div>
+</div>
+
+<div class="board" id="board">
+  <div class="empty-board">
+    <div class="icon">📭</div>
+    <p>暂无任务</p>
+    <p>点击右下角 + 按钮添加任务</p>
+  </div>
+</div>
+
+<!-- FAB -->
+<div class="fab-wrap" id="fabWrap">
+  <button class="fab" id="fabBtn" title="添加任务">+</button>
+  <div class="fab-label" id="fabLabel" onclick="openModal()">创建</div>
+</div>
+
+<!-- Modal -->
+<div class="overlay" id="overlay" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()" title="关闭">✕</button>
+    <h2 id="modalTitle">➕ 添加新任务</h2>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>👤 员工姓名</label>
+        <input type="text" id="personInput" list="memberList" placeholder="选择或输入姓名" autocomplete="off">
+        <datalist id="memberList"></datalist>
+      </div>
+      <div class="form-group" style="position:relative">
+        <label>📅 截止日期</label>
+        <input type="text" id="deadlineDateInput" placeholder="点击选择日期" readonly style="cursor:pointer" onclick="event.stopPropagation();var dp=document.getElementById('datePickerPopup');dp.classList.contains('show')?dpClose():dpOpen()">
+        <input type="time" id="deadlineTimeInput" style="margin-top:6px">
+        <div class="datepicker-popup" id="datePickerPopup">
+          <div class="dp-header">
+            <button type="button" class="dp-nav" id="dpPrevBtn">◀</button>
+            <span class="dp-month-year" id="dpMonthYear"></span>
+            <button type="button" class="dp-nav" id="dpNextBtn">▶</button>
+          </div>
+          <div class="dp-weekdays">
+            <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+          </div>
+          <div class="dp-days" id="dpDays"></div>
+          <div class="dp-quick">
+            <button type="button" class="dpq-btn" data-days="1">一天后</button>
+            <button type="button" class="dpq-btn" data-days="3">三天后</button>
+            <button type="button" class="dpq-btn" data-days="7">一周后</button>
+            <button type="button" class="dpq-btn" data-days="14">两周后</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>📝 任务内容</label>
+      <textarea id="taskContentInput" placeholder="描述任务内容"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>📌 最新进展 <span style="font-weight:400;font-size:11px;color:var(--text2)">(可选)</span></label>
+      <textarea id="progressInput" placeholder="记录任务最新进展..." style="height:56px"></textarea>
+    </div>
+
+    <label class="important-check">
+      <input type="checkbox" id="importantCheck"> ⭐ 标记为重要任务
+    </label>
+
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-primary" onclick="submitForm()" id="submitBtn">添加到看板</button>
+    </div>
+
+    <!-- 快捷批量输入 -->
+    <div class="quick-section">
+      <div class="toggle" onclick="toggleQuick()" id="quickToggle">📋 批量快捷输入（自然语言解析） ▸</div>
+      <div class="body" id="quickBody">
+        <textarea id="quickInput" placeholder="张三在周五前完成API文档&#10;李四负责联调，截止下周一" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitQuick()}"></textarea>
+        <div class="qhint">
+          <span>Enter 发送 · 多行可批量添加</span>
+          <button onclick="submitQuick()">解析添加</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Excel 导入 -->
+    <div class="import-section">
+      <div class="toggle" onclick="toggleImport()" id="importToggle">📥 Excel 批量导入 ▸</div>
+      <div class="body" id="importBody">
+        <div class="import-row">
+          <button class="btn-template" onclick="downloadTemplate()">📥 下载模版</button>
+          <input type="file" id="excelFile" accept=".xlsx,.xls" onchange="importExcel(this)">
+        </div>
+        <div class="import-hint">下载模版填写后上传，自动解析并添加到看板</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════
+//  localStorage 数据层
+// ═══════════════════════════════════════
+
+const STORAGE_KEY = "taskAgent_tasks";
+const CONFIG_KEY = "taskAgent_config";
+
+function randomId() {
+  try {
+    return crypto.randomUUID().substring(0, 8);
+  } catch(e) {
+    return 'xxxxxxxx'.replace(/x/g, () => (Math.random()*16|0).toString(16));
+  }
+}
+
+function loadTasks() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+  catch(e) { return []; }
+}
+
+function saveTasks(tasks) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+}
+
+function loadConfig() {
+  try { return JSON.parse(localStorage.getItem(CONFIG_KEY)) || { column_order: [] }; }
+  catch(e) { return { column_order: [] }; }
+}
+
+function saveConfig(config) {
+  localStorage.setItem(CONFIG_KEY, JSON.stringify(config));
+}
+
+// 导出 HTML 文件（内嵌当前数据，可交接给他人）
+function downloadHTML() {
+  const tasks = loadTasks();
+  const config = loadConfig();
+  const dataJson = JSON.stringify({ tasks: tasks, config: config });
+  const html = document.documentElement.outerHTML;
+  const newHtml = html.replace(
+    /<script id="embeddedData" type="application\/json">[\s\S]*?<\/script>/,
+    '<script id="embeddedData" type="application/json">' + dataJson + '<\/script>'
+  );
+  const blob = new Blob(['<!DOCTYPE html>\n' + newHtml], { type: "text/html;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  const now = new Date();
+  const pad = n => String(n).padStart(2,"0");
+  a.download = `任务看板_${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}.html`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showToast("HTML 文件已下载，内含当前全部任务数据，可直接分享", "ok");
+}
+
+// ═══════════════════════════════════════
+//  日期解析（从 Python 移植）
+// ═══════════════════════════════════════
+
+const WEEKDAYS = { "周一":0,"周二":1,"周三":2,"周四":3,"周五":4,"周六":5,"周日":6,
+                   "星期一":0,"星期二":1,"星期三":2,"星期四":3,"星期五":4,"星期六":5,"星期日":6 };
+
+function parseDate(text) {
+  const t = text.trim();
+  const today = new Date();
+  today.setHours(0,0,0,0);
+
+  const fmt = d => {
+    const pad = n => String(n).padStart(2,"0");
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  };
+
+  const addDays = n => {
+    const d = new Date(today);
+    d.setDate(d.getDate() + n);
+    return fmt(d);
+  };
+
+  if (t === "今天" || t === "今日") return fmt(today);
+  if (t === "明天" || t === "明日") return addDays(1);
+  if (t === "后天" || t === "后日") return addDays(2);
+
+  let m = t.match(/^(\d+)\s*天后/);
+  if (m) return addDays(parseInt(m[1]));
+
+  m = t.match(/^下周\s*([一二三四五六日天])/);
+  if (m) {
+    const target = WEEKDAYS["周"+m[1]] || 0;
+    const daysAhead = (target - today.getDay()) + 7;
+    return addDays(daysAhead);
+  }
+
+  m = t.match(/^周\s*([一二三四五六日天])/);
+  if (m) {
+    const target = WEEKDAYS["周"+m[1]] || 0;
+    let daysAhead = target - today.getDay();
+    if (daysAhead < 0) daysAhead += 7;
+    return addDays(daysAhead);
+  }
+
+  m = t.match(/^下周\s*(\d+)/);
+  if (m) {
+    const w = parseInt(m[1]);
+    const target = w < 7 ? w : 0;
+    const daysAhead = (target - today.getDay()) + 7;
+    return addDays(daysAhead);
+  }
+
+  m = t.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (m) return `${parseInt(m[1])}-${String(parseInt(m[2])).padStart(2,"0")}-${String(parseInt(m[3])).padStart(2,"0")}`;
+
+  m = t.match(/^(\d{1,2})\s*月\s*(\d{1,2})\s*[日号]?/);
+  if (m) return `${today.getFullYear()}-${String(parseInt(m[1])).padStart(2,"0")}-${String(parseInt(m[2])).padStart(2,"0")}`;
+
+  return null;
+}
+
+// ═══════════════════════════════════════
+//  NLP 解析（从 Python 移植）
+// ═══════════════════════════════════════
+
+function parseTaskText(text) {
+  const tasks = [];
+  const lines = text.split("\n").map(l => l.trim()).filter(l => l);
+
+  for (const line of lines) {
+    let person = null, taskDesc = "", deadline = null, dateStr = "";
+
+    let m = line.match(/^(?:安排\s*)?(.+?)\s*在\s*(.+?)\s*(?:之前|前)\s*完成\s*(.+)/);
+    if (m) { person = m[1].trim(); dateStr = m[2].trim(); taskDesc = m[3].trim(); }
+
+    if (!person) {
+      m = line.match(/^(.+?)\s*负责\s*(.+?)[，,]\s*(?:截止|于)\s*(.+)/);
+      if (m) { person = m[1].trim(); taskDesc = m[2].trim(); dateStr = m[3].trim(); }
+    }
+
+    if (!person) {
+      m = line.match(/^(.{1,4})\s*[：:]\s*(.+?)[，,]\s*(.+?)(?:前|完成|截止)?$/);
+      if (m) { person = m[1].trim(); taskDesc = m[2].trim(); dateStr = m[3].trim(); }
+    }
+
+    if (!person) {
+      m = line.match(/^(?:截止|于)?\s*(.+?)\s*(?:前|之前)\s*[，,]?\s*(.+?)\s*(?:完成|需要)\s*(.+)/);
+      if (m) { dateStr = m[1].trim(); person = m[2].trim(); taskDesc = m[3].trim(); }
+    }
+
+    if (!person) {
+      m = line.match(/^(.+?)\s*(?:需要|要)\s*(?:在\s*)?(.+?)\s*(?:前|之前)\s*完成\s*(.+)/);
+      if (m) { person = m[1].trim(); dateStr = m[2].trim(); taskDesc = m[3].trim(); }
+    }
+
+    if (!person) continue;
+
+    deadline = parseDate(dateStr);
+
+    tasks.push({
+      id: randomId(),
+      person: person,
+      task: taskDesc || line,
+      deadline: deadline,
+      status: "pending",
+      created_at: new Date().toISOString(),
+      completed_at: null
+    });
+  }
+
+  return tasks;
+}
+
+// ═══════════════════════════════════════
+//  UI Helper
+// ═══════════════════════════════════════
+
+function escHtml(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+function showToast(msg, type) {
+  const t = document.createElement("div");
+  t.className = "toast toast-" + type;
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => { t.remove(); }, 2500);
+}
+
+// ═══════════════════════════════════════
+//  Custom Date Picker
+// ═══════════════════════════════════════
+
+let dpYear, dpMonth, dpSelectedDate = "";
+const dpToday = new Date(); dpToday.setHours(0,0,0,0);
+
+function dpInit() {
+  const dp = document.getElementById("datePickerPopup");
+  if (dp.dataset.ready) return;
+  dp.dataset.ready = "1";
+  document.getElementById("dpPrevBtn").onclick = e => { e.stopPropagation(); dpChangeMonth(-1); };
+  document.getElementById("dpNextBtn").onclick = e => { e.stopPropagation(); dpChangeMonth(1); };
+  dp.querySelectorAll(".dpq-btn").forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const days = parseInt(btn.dataset.days);
+      const d = new Date(); d.setDate(d.getDate() + days);
+      dpSelectDate(d); dpClose();
+    };
+  });
+  document.addEventListener("click", e => {
+    if (!dp.classList.contains("show")) return;
+    if (!dp.contains(e.target) && e.target !== document.getElementById("deadlineDateInput")) dpClose();
+  });
+}
+
+function dpOpen() {
+  dpInit();
+  const input = document.getElementById("deadlineDateInput");
+  const dp = document.getElementById("datePickerPopup");
+  const val = input.dataset.dateValue || "";
+  if (val && /^\d{4}-\d{2}-\d{2}$/.test(val)) {
+    const [y, m] = val.split("-"); dpYear = parseInt(y); dpMonth = parseInt(m) - 1;
+  } else {
+    dpYear = dpToday.getFullYear(); dpMonth = dpToday.getMonth();
+  }
+  dpRender(); dp.classList.add("show");
+}
+
+function dpClose() { document.getElementById("datePickerPopup").classList.remove("show"); }
+
+function dpChangeMonth(delta) {
+  dpMonth += delta;
+  if (dpMonth < 0) { dpMonth = 11; dpYear--; }
+  if (dpMonth > 11) { dpMonth = 0; dpYear++; }
+  dpRender();
+}
+
+function dpRender() {
+  document.getElementById("dpMonthYear").textContent = dpYear + "年 " + (dpMonth+1) + "月";
+  const firstDay = new Date(dpYear, dpMonth, 1).getDay();
+  const daysInMonth = new Date(dpYear, dpMonth + 1, 0).getDate();
+  const daysInPrevMonth = new Date(dpYear, dpMonth, 0).getDate();
+  const pad = n => String(n).padStart(2,"0");
+  const todayStr = dpToday.getFullYear() + "-" + pad(dpToday.getMonth()+1) + "-" + pad(dpToday.getDate());
+  const val = document.getElementById("deadlineDateInput").dataset.dateValue || "";
+  let html = "";
+  for (let i = firstDay - 1; i >= 0; i--) html += `<button type="button" class="dp-day other-month">${daysInPrevMonth - i}</button>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = dpYear + "-" + pad(dpMonth+1) + "-" + pad(d);
+    let cls = "dp-day";
+    if (ds === todayStr) cls += " today";
+    if (ds === val) cls += " selected";
+    html += `<button type="button" class="${cls}" data-date="${ds}">${d}</button>`;
+  }
+  const totalCells = firstDay + daysInMonth;
+  const remaining = totalCells <= 35 ? 35 - totalCells : 42 - totalCells;
+  for (let d = 1; d <= remaining; d++) html += `<button type="button" class="dp-day other-month">${d}</button>`;
+  const daysEl = document.getElementById("dpDays");
+  daysEl.innerHTML = html;
+  daysEl.querySelectorAll(".dp-day:not(.other-month)").forEach(btn => {
+    btn.onclick = e => {
+      e.stopPropagation();
+      const [y, m, d] = btn.dataset.date.split("-").map(Number);
+      dpSelectDate(new Date(y, m - 1, d)); dpClose();
+    };
+  });
+}
+
+function dpSelectDate(d) {
+  const pad = n => String(n).padStart(2,"0");
+  const ds = d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate());
+  const days = ["周日","周一","周二","周三","周四","周五","周六"];
+  document.getElementById("deadlineDateInput").value = ds + " " + days[d.getDay()];
+  document.getElementById("deadlineDateInput").dataset.dateValue = ds;
+  dpSelectedDate = ds; dpYear = d.getFullYear(); dpMonth = d.getMonth();
+}
+
+function setQuickDate(days) {
+  const d = new Date(); d.setDate(d.getDate() + days); dpSelectDate(d);
+}
+
+// ═══════════════════════════════════════
+//  Modal
+// ═══════════════════════════════════════
+
+let editingTaskId = null;
+
+function openModal(task) {
+  editingTaskId = task ? task.id : null;
+  document.getElementById("overlay").style.display = "flex";
+  document.getElementById("modalTitle").textContent = task ? "✏️ 编辑任务" : "➕ 添加新任务";
+  document.getElementById("submitBtn").textContent = task ? "保存修改" : "添加到看板";
+
+  if (task) {
+    document.getElementById("personInput").value = task.person || "";
+    document.getElementById("taskContentInput").value = task.task || "";
+    document.getElementById("importantCheck").checked = task.important || false;
+    document.getElementById("progressInput").value = task.progress || "";
+    if (task.deadline) {
+      const parts = task.deadline.split("T");
+      const datePart = parts[0];
+      const dd = new Date(datePart + "T00:00:00");
+      dpSelectDate(dd);
+      document.getElementById("deadlineTimeInput").value = parts[1] ? parts[1].substring(0, 5) : "";
+    } else {
+      document.getElementById("deadlineDateInput").value = "";
+      document.getElementById("deadlineDateInput").dataset.dateValue = "";
+      document.getElementById("deadlineTimeInput").value = "";
+      dpSelectedDate = "";
+    }
+  } else {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    dpSelectDate(tomorrow);
+    document.getElementById("importantCheck").checked = false;
+    document.getElementById("personInput").value = "";
+    document.getElementById("taskContentInput").value = "";
+    document.getElementById("progressInput").value = "";
+  }
+
+  document.getElementById("personInput").focus();
+  loadMembers();
+}
+
+function closeModal() {
+  editingTaskId = null;
+  document.getElementById("overlay").style.display = "none";
+  document.getElementById("personInput").value = "";
+  document.getElementById("taskContentInput").value = "";
+  document.getElementById("progressInput").value = "";
+  document.getElementById("deadlineDateInput").value = "";
+  document.getElementById("deadlineDateInput").dataset.dateValue = "";
+  document.getElementById("deadlineTimeInput").value = "";
+  dpSelectedDate = "";
+  document.getElementById("importantCheck").checked = false;
+  document.getElementById("submitBtn").textContent = "添加到看板";
+  document.getElementById("quickInput").value = "";
+  document.getElementById("quickBody").classList.remove("open");
+  document.getElementById("quickToggle").textContent = "📋 批量快捷输入（自然语言解析） ▸";
+}
+
+function loadMembers() {
+  const tasks = loadTasks();
+  const members = [...new Set(tasks.map(t => t.person))].sort();
+  const list = document.getElementById("memberList");
+  list.innerHTML = "";
+  for (const m of members) {
+    const opt = document.createElement("option");
+    opt.value = m;
+    list.appendChild(opt);
+  }
+}
+
+function submitForm() {
+  const person = document.getElementById("personInput").value.trim();
+  const taskDesc = document.getElementById("taskContentInput").value.trim();
+  const dateVal = document.getElementById("deadlineDateInput").dataset.dateValue || "";
+  const timeVal = document.getElementById("deadlineTimeInput").value || "";
+  const important = document.getElementById("importantCheck").checked;
+  const deadline = dateVal ? (timeVal ? dateVal + "T" + timeVal : dateVal) : null;
+  const btn = document.getElementById("submitBtn");
+
+  if (!person || !taskDesc) {
+    showToast("请填写员工姓名和任务内容", "err");
+    return;
+  }
+
+  const tasks = loadTasks();
+
+  const progress = document.getElementById("progressInput").value.trim();
+
+  if (editingTaskId) {
+    const t = tasks.find(t => t.id === editingTaskId);
+    if (t) {
+      t.person = person;
+      t.task = taskDesc;
+      t.deadline = deadline || null;
+      t.important = important;
+      t.progress = progress || null;
+    }
+    saveTasks(tasks);
+    showToast("任务已更新", "ok");
+  } else {
+    const maxSort = tasks.reduce((max, t) => Math.max(max, t.sort_order || 0), -1);
+    tasks.push({
+      id: randomId(),
+      person: person,
+      task: taskDesc,
+      deadline: deadline || null,
+      sort_order: maxSort + 1,
+      important: important,
+      progress: progress || null,
+      status: "pending",
+      created_at: new Date().toISOString(),
+      completed_at: null
+    });
+    saveTasks(tasks);
+    showToast("任务已添加到看板", "ok");
+  }
+
+  closeModal();
+  renderBoard();
+}
+
+// ═══════════════════════════════════════
+//  Quick NLP
+// ═══════════════════════════════════════
+
+function toggleQuick() {
+  const body = document.getElementById("quickBody");
+  const toggle = document.getElementById("quickToggle");
+  body.classList.toggle("open");
+  toggle.textContent = body.classList.contains("open")
+    ? "📋 批量快捷输入（自然语言解析） ▾" : "📋 批量快捷输入（自然语言解析） ▸";
+}
+
+function submitQuick() {
+  const input = document.getElementById("quickInput");
+  const text = input.value.trim();
+  if (!text) return;
+
+  const newTasks = parseTaskText(text);
+  if (!newTasks.length) {
+    showToast("未能解析出任务，请检查格式", "err");
+    return;
+  }
+
+  const tasks = loadTasks();
+  const maxSort = tasks.reduce((max, t) => Math.max(max, t.sort_order || 0), -1);
+  newTasks.forEach((nt, i) => { nt.sort_order = maxSort + i + 1; });
+  tasks.push(...newTasks);
+  saveTasks(tasks);
+
+  showToast(`已添加 ${newTasks.length} 条任务`, "ok");
+  input.value = "";
+  closeModal();
+  renderBoard();
+}
+
+// ═══════════════════════════════════════
+//  Task Actions
+// ═══════════════════════════════════════
+
+function toggleTask(id, status) {
+  const tasks = loadTasks();
+  const t = tasks.find(t => t.id === id);
+  if (t) {
+    t.status = status;
+    t.completed_at = status === "completed" ? new Date().toISOString() : null;
+  }
+  saveTasks(tasks);
+  renderBoard();
+}
+
+function editTask(id) {
+  const tasks = loadTasks();
+  const task = tasks.find(t => t.id === id);
+  if (task) openModal(task);
+}
+
+function deleteTask(id) {
+  if (!confirm("确定删除该任务？")) return;
+  const tasks = loadTasks().filter(t => t.id !== id);
+  saveTasks(tasks);
+  renderBoard();
+}
+
+function clearAllTasks() {
+  const pwd = prompt("⚠️ 此操作将删除所有任务，不可恢复！\n请输入密码确认：");
+  if (!pwd) return;
+  if (pwd !== "sino") {
+    showToast("密码错误", "err");
+    return;
+  }
+  saveTasks([]);
+  showToast("已清空所有任务", "ok");
+  renderBoard();
+}
+
+// ═══════════════════════════════════════
+//  Excel 导入
+// ═══════════════════════════════════════
+
+function toggleImport() {
+  const body = document.getElementById("importBody");
+  const toggle = document.getElementById("importToggle");
+  body.classList.toggle("open");
+  toggle.textContent = body.classList.contains("open")
+    ? "📥 Excel 批量导入 ▾" : "📥 Excel 批量导入 ▸";
+}
+
+// ═══════════════════════════════════════
+//  Excel 按需加载
+// ═══════════════════════════════════════
+
+const XLSX_CDN = "https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js";
+let _xlsxReady = false, _xlsxLoading = false;
+
+function ensureXLSX(cb) {
+  if (window.XLSX) return cb();
+  _xlsxLoading = true;
+  const s = document.createElement("script");
+  s.src = XLSX_CDN;
+  s.onload = () => { _xlsxReady = true; _xlsxLoading = false; cb(); };
+  s.onerror = () => { showToast("Excel 组件加载失败，请检查网络", "err"); _xlsxLoading = false; };
+  document.head.appendChild(s);
+}
+
+function exportExcel() {
+  const tasks = loadTasks();
+  if (!tasks.length) {
+    showToast("暂无任务可导出", "err");
+    return;
+  }
+  ensureXLSX(() => {
+  const rows = [["员工姓名", "任务内容", "截止日期", "重要", "最新进展"]];
+  for (const t of tasks) {
+    let deadlineStr = "";
+    if (t.deadline) {
+      const parts = t.deadline.split("T");
+      deadlineStr = parts[0];
+      if (parts[1]) deadlineStr += " " + parts[1].substring(0, 5);
+    }
+    rows.push([
+      t.person,
+      t.task,
+      deadlineStr,
+      t.important ? "是" : "",
+      t.progress || ""
+    ]);
+  }
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws["!cols"] = [{wch:12},{wch:40},{wch:18},{wch:8},{wch:30}];
+  XLSX.utils.book_append_sheet(wb, ws, "任务列表");
+  const now = new Date();
+  const pad = n => String(n).padStart(2,"0");
+  XLSX.writeFile(wb, `任务导出_${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}.xlsx`);
+  showToast("任务已导出为 Excel", "ok");
+  });
+}
+
+function downloadTemplate() {
+  ensureXLSX(() => {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([
+    ["员工姓名", "任务内容", "截止日期", "重要", "最新进展"],
+    ["张三", "完成API接口文档", "2026-05-15", "是", "已完成初稿，待审核"],
+    ["李四", "联调测试", "下周一", "", ""],
+    ["王五", "周报汇总", "明天", "", ""]
+  ]);
+  ws["!cols"] = [{wch:12},{wch:40},{wch:18},{wch:8},{wch:30}];
+  XLSX.utils.book_append_sheet(wb, ws, "任务导入模版");
+  XLSX.writeFile(wb, "任务导入模版.xlsx");
+  });
+}
+
+async function importExcel(input) {
+  const file = input.files[0];
+  if (!file) return;
+  ensureXLSX(async () => {
+  try {
+    const data = await file.arrayBuffer();
+    const wb = XLSX.read(data);
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+    if (rows.length < 2) {
+      showToast("Excel 文件为空或格式不正确", "err");
+      return;
+    }
+
+    const newTasks = [];
+    for (let i = 1; i < rows.length; i++) {
+      const [person, taskDesc, deadlineRaw, importantRaw, progressRaw] = rows[i];
+      if (!person || !taskDesc) continue;
+
+      let deadline = "";
+      if (deadlineRaw) {
+        const dateStr = String(deadlineRaw).trim();
+        const parsed = parseDate(dateStr);
+        if (parsed) {
+          deadline = parsed;
+        } else if (/^\d+$/.test(dateStr)) {
+          const excelEpoch = new Date(1899, 11, 30);
+          const d = new Date(excelEpoch.getTime() + parseInt(dateStr) * 86400000);
+          const pad = n => String(n).padStart(2,"0");
+          deadline = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+        } else {
+          deadline = dateStr;
+        }
+      }
+
+      const important = importantRaw && (String(importantRaw).trim() === "是" || String(importantRaw).trim() === "✓" || String(importantRaw).trim().toLowerCase() === "true");
+      const progress = progressRaw ? String(progressRaw).trim() : "";
+
+      newTasks.push({
+        id: randomId(),
+        person: String(person).trim(),
+        task: String(taskDesc).trim(),
+        deadline: deadline || null,
+        important: important,
+        progress: progress || null,
+        status: "pending",
+        created_at: new Date().toISOString(),
+        completed_at: null
+      });
+    }
+
+    if (!newTasks.length) {
+      showToast("未能从 Excel 中解析出有效任务", "err");
+      return;
+    }
+
+    const tasks = loadTasks();
+    const maxSort = tasks.reduce((max, t) => Math.max(max, t.sort_order || 0), -1);
+    newTasks.forEach((nt, i) => { nt.sort_order = maxSort + i + 1; });
+    tasks.push(...newTasks);
+    saveTasks(tasks);
+
+    showToast(`已从 Excel 导入 ${newTasks.length} 条任务`, "ok");
+    input.value = "";
+    closeModal();
+    renderBoard();
+  } catch(e) {
+    showToast("Excel 解析失败，请检查文件格式", "err");
+    console.error(e);
+  }
+  });
+}
+
+// ═══════════════════════════════════════
+//  Board Rendering
+// ═══════════════════════════════════════
+
+function deadlineStatus(d) {
+  if (!d) return "normal";
+  const now = new Date();
+  now.setHours(0,0,0,0);
+  const datePart = d.includes("T") ? d.split("T")[0] : d;
+  const deadline = new Date(datePart + "T23:59:59");
+  const hours = (deadline - now) / (1000 * 60 * 60);
+  if (hours < 0) return "overdue";
+  if (hours < 72) return "soon";
+  return "normal";
+}
+
+function deadlineLabel(d, status) {
+  if (!d) return "未指定截止时间";
+  const parts = d.split("T");
+  const datePart = parts[0];
+  const timePart = parts[1] ? parts[1].substring(0, 5) : "";
+  const dd = new Date(datePart + "T00:00:00");
+  const today = new Date();
+  today.setHours(0,0,0,0);
+  const diffMs = dd - today;
+  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+  const dayNames = ["周日","周一","周二","周三","周四","周五","周六"];
+  const pad = n => String(n).padStart(2,"0");
+  const ds = `${dd.getFullYear()}-${pad(dd.getMonth()+1)}-${pad(dd.getDate())} (${dayNames[dd.getDay()]})${timePart ? " " + timePart : ""}`;
+
+  if (status === "overdue") return `⛔ ${ds} · 已逾期 ${Math.abs(diffDays)} 天`;
+  if (status === "soon") {
+    if (diffDays === 0) return `⚠️ ${ds} · 剩余 0 天`;
+    if (diffDays === 1) return `⚠️ ${ds} · 明天截止`;
+    return `⚠️ ${ds} · 剩余 ${diffDays} 天`;
+  }
+  if (diffDays === 0) return `${ds} · 剩余 0 天`;
+  if (diffDays === 1) return `${ds} · 明天`;
+  return `${ds} · 剩余 ${diffDays} 天`;
+}
+
+let columnOrder = [];
+
+async function renderBoard() {
+  const board = document.getElementById("board");
+  const tasks = loadTasks();
+
+  if (!tasks.length) {
+    board.innerHTML = `<div class="empty-board"><div class="icon">📭</div><p>暂无任务</p><p>点击右下角 + 按钮添加任务</p></div>`;
+    updateStats([]);
+    return;
+  }
+
+  const groups = {};
+  for (const t of tasks) {
+    if (!groups[t.person]) groups[t.person] = [];
+    groups[t.person].push(t);
+  }
+
+  for (const person of Object.keys(groups)) {
+    groups[person].sort((a, b) => {
+      if (a.status === "completed" && b.status !== "completed") return 1;
+      if (a.status !== "completed" && b.status === "completed") return -1;
+      if (!a.deadline && !b.deadline) return 0;
+      if (!a.deadline) return 1;
+      if (!b.deadline) return -1;
+      return new Date(a.deadline) - new Date(b.deadline);
+    });
+  }
+
+  // 同步新人到 column_order
+  const config = loadConfig();
+  columnOrder = config.column_order || [];
+  let dirty = false;
+  for (const p of Object.keys(groups)) {
+    if (!columnOrder.includes(p)) { columnOrder.push(p); dirty = true; }
+  }
+  if (dirty) saveConfig({ column_order: columnOrder });
+
+  const persons = Object.keys(groups).sort((a, b) => {
+    const ia = columnOrder.indexOf(a), ib = columnOrder.indexOf(b);
+    if (ia === -1 && ib === -1) return a.localeCompare(b);
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+
+  let html = "";
+  for (const person of persons) {
+    const items = groups[person];
+    const pending = items.filter(t => t.status !== "completed").length;
+    html += `<div class="column" data-person="${escHtml(person)}"
+      ondragover="handleColDragOver(event)"
+      ondrop="handleColDrop(event)">
+      <div class="column-head"
+        draggable="true"
+        data-person="${escHtml(person)}">
+        <h3 style="pointer-events:none">👤 ${escHtml(person)}</h3>
+        <span class="count" style="pointer-events:none">${pending} 待完成 / ${items.length} 总</span>
+      </div>
+      <div class="column-body" ondragover="handleColumnDragOver(event)" ondrop="handleCardDrop(event)">`;
+
+    for (const t of items) {
+      const status = t.status === "completed" ? "completed" : deadlineStatus(t.deadline);
+      const statusBadge = t.status === "completed" ? "已完成 ✓" :
+                          status === "overdue" ? "已逾期" :
+                          status === "soon" ? "即将到期" : "";
+      const dl = deadlineLabel(t.deadline, status);
+
+      html += `<div class="card ${status}${t.important ? ' important' : ''}" data-id="${t.id}"
+        ondragover="handleCardDragOver(event)"
+        ondrop="event.stopPropagation()"
+        onclick="event.stopPropagation()">
+        <span class="card-drag"
+          draggable="true"
+          onmousedown="handleCardHandleDown(event)"
+          onmouseup="handleCardHandleUp(event)"
+          title="拖动排序">⋮⋮</span>
+        <div class="card-task">${escHtml(t.task)}<div class="card-preview">${escHtml(t.task)}</div></div>
+        <div class="card-deadline">${dl}</div>
+        ${t.progress ? `<div class="card-progress">📌 ${escHtml(t.progress)}</div>` : ""}
+        ${t.important ? `<div class="card-important-badge">🔥 重要</div>` : ""}
+        ${statusBadge ? `<div class="card-status"${t.important ? ' style="top:34px"' : ''}>${statusBadge}</div>` : ""}
+        <div class="card-actions">
+          ${t.status === "completed" ?
+            `<button onclick="toggleTask('${t.id}','pending')">↩ 恢复</button>` :
+            `<button onclick="toggleTask('${t.id}','completed')">✓ 完成</button>`
+          }
+          <button onclick="editTask('${t.id}')">✏️ 编辑</button>
+          <button class="btn-del" onclick="deleteTask('${t.id}')">删除</button>
+        </div>
+      </div>`;
+    }
+    html += `</div></div>`;
+  }
+
+  board.innerHTML = html;
+  updateStats(tasks);
+}
+
+function updateStats(tasks) {
+  const pending = tasks.filter(t => t.status !== "completed");
+  const overdue = pending.filter(t => deadlineStatus(t.deadline) === "overdue");
+  const done = tasks.filter(t => t.status === "completed");
+  document.getElementById("statPending").textContent = pending.length;
+  document.getElementById("statOverdue").textContent = overdue.length;
+  document.getElementById("statDone").textContent = done.length;
+}
+
+// ═══════════════════════════════════════
+//  FAB 拖动
+// ═══════════════════════════════════════
+
+(function() {
+  const wrap = document.getElementById("fabWrap");
+  const btn = document.getElementById("fabBtn");
+  const label = document.getElementById("fabLabel");
+  let dragging = false, moved = false, startX, startY, origLeft, origTop;
+  let justDragged = false;
+
+  const saved = localStorage.getItem("fabPos");
+  if (saved) {
+    const [x, y] = saved.split(",").map(Number);
+    wrap.style.right = "auto";
+    wrap.style.bottom = "auto";
+    wrap.style.left = x + "px";
+    wrap.style.top = y + "px";
+  }
+
+  wrap.addEventListener("mousedown", e => {
+    justDragged = false;
+    if (e.target === label) return;
+    e.preventDefault();
+    dragging = true;
+    moved = false;
+    wrap.classList.add("dragging");
+    const rect = wrap.getBoundingClientRect();
+    startX = e.clientX;
+    startY = e.clientY;
+    origLeft = rect.left;
+    origTop = rect.top;
+    if (wrap.style.right !== "auto") {
+      wrap.style.right = "auto";
+      wrap.style.bottom = "auto";
+      wrap.style.left = origLeft + "px";
+      wrap.style.top = origTop + "px";
+    }
+  });
+
+  document.addEventListener("mousemove", e => {
+    if (!dragging) return;
+    const dx = e.clientX - startX;
+    const dy = e.clientY - startY;
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+    if (moved) {
+      wrap.style.left = (origLeft + dx) + "px";
+      wrap.style.top = (origTop + dy) + "px";
+    }
+  });
+
+  document.addEventListener("mouseup", () => {
+    if (!dragging) return;
+    if (moved) {
+      const rect = wrap.getBoundingClientRect();
+      localStorage.setItem("fabPos", Math.round(rect.left) + "," + Math.round(rect.top));
+      justDragged = true;
+      setTimeout(() => { justDragged = false; }, 100);
+    }
+    dragging = false;
+    moved = false;
+    wrap.classList.remove("dragging");
+  });
+
+  btn.addEventListener("click", () => {
+    if (justDragged) return;
+    openModal();
+  });
+  label.addEventListener("click", () => {
+    if (justDragged) return;
+    openModal();
+  });
+})();
+
+// ═══════════════════════════════════════
+//  Card / Column Drag & Drop
+// ═══════════════════════════════════════
+
+let dragCardId = null;
+let dragColPerson = null;
+
+function handleCardHandleDown(e) {
+  const card = e.target.closest(".card");
+  if (card) card.draggable = true;
+}
+function handleCardHandleUp(e) {
+  const card = e.target.closest(".card");
+  if (card) card.draggable = false;
+}
+
+function handleCardDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  document.querySelectorAll(".card.drag-over").forEach(c => c.classList.remove("drag-over"));
+  const card = e.target.closest(".card");
+  if (card && card.dataset.id !== dragCardId) {
+    card.classList.add("drag-over");
+  }
+}
+
+function handleColumnDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  document.querySelectorAll(".card.drag-over").forEach(c => c.classList.remove("drag-over"));
+}
+
+function handleCardDrop(e) {
+  e.preventDefault();
+  document.querySelectorAll(".card.drag-over").forEach(c => c.classList.remove("drag-over"));
+  const targetCard = e.target.closest(".card");
+  const col = e.target.closest(".column");
+  if (!dragCardId || !col) return;
+  const person = col.dataset.person;
+  if (targetCard && targetCard.dataset.id === dragCardId) return;
+
+  const tasks = loadTasks();
+  const cards = [...col.querySelectorAll(".card")].filter(c => c.dataset.id !== dragCardId);
+  const targetIdx = targetCard ? cards.indexOf(targetCard) : cards.length;
+
+  const updates = cards.map((c, i) => ({
+    id: c.dataset.id,
+    sort_order: i < targetIdx ? i : i + 1,
+    person: person
+  }));
+  updates.push({ id: dragCardId, sort_order: Math.max(0, targetIdx), person: person });
+
+  for (const u of updates) {
+    const t = tasks.find(t => t.id === u.id);
+    if (t) { t.sort_order = u.sort_order; t.person = u.person; }
+  }
+  saveTasks(tasks);
+  renderBoard();
+}
+
+function handleColDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  const col = e.target.closest(".column");
+  if (!col || col.dataset.person === dragColPerson) return;
+  document.querySelectorAll(".column.drag-over-col").forEach(c => c.classList.remove("drag-over-col"));
+  col.classList.add("drag-over-col");
+}
+
+function handleColDrop(e) {
+  e.preventDefault();
+  document.querySelectorAll(".column.drag-over-col").forEach(c => c.classList.remove("drag-over-col"));
+  const col = e.target.closest(".column");
+  if (!col) return;
+  const targetPerson = col.dataset.person;
+  if (!dragColPerson || dragColPerson === targetPerson) return;
+
+  const srcIdx = columnOrder.indexOf(dragColPerson);
+  const dstIdx = columnOrder.indexOf(targetPerson);
+  if (srcIdx === -1 || dstIdx === -1) return;
+
+  columnOrder.splice(srcIdx, 1);
+  const adjustedDst = srcIdx < dstIdx ? dstIdx - 1 : dstIdx;
+  columnOrder.splice(adjustedDst, 0, dragColPerson);
+
+  saveConfig({ column_order: columnOrder });
+  renderBoard();
+}
+
+// Keyboard
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeModal();
+  if (e.key === "Enter" && document.getElementById("overlay").style.display === "flex") {
+    const qp = document.getElementById("quickBody");
+    const qi = document.getElementById("quickInput");
+    if (qp.classList.contains("open") && document.activeElement === qi && qi.value.trim()) {
+      e.preventDefault();
+      submitQuick();
+      return;
+    }
+    e.preventDefault();
+    submitForm();
+  }
+});
+
+// Live Clock
+function updateClock() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  const days = ["周日","周一","周二","周三","周四","周五","周六"];
+  document.getElementById("liveClock").textContent =
+    `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${days[now.getDay()]} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// Restore title
+(function() {
+  const title = localStorage.getItem("boardTitle");
+  if (title) document.getElementById("boardTitle").textContent = title;
+})();
+
+// Preview tooltip — 跟随鼠标
+document.addEventListener("mouseover", e => {
+  const taskEl = e.target.closest(".card-task");
+  if (taskEl) {
+    const preview = taskEl.querySelector(".card-preview");
+    if (preview) preview.style.display = "block";
+  }
+});
+document.addEventListener("mouseout", e => {
+  const taskEl = e.target.closest(".card-task");
+  if (taskEl) {
+    const preview = taskEl.querySelector(".card-preview");
+    if (preview && !taskEl.contains(e.relatedTarget)) preview.style.display = "none";
+  }
+});
+document.addEventListener("mousemove", e => {
+  const taskEl = e.target.closest(".card-task");
+  if (!taskEl) return;
+  const preview = taskEl.querySelector(".card-preview");
+  if (!preview || preview.style.display === "none") return;
+  const gap = 12;
+  let left = e.clientX + gap;
+  let top = e.clientY + gap;
+  if (left + preview.offsetWidth > window.innerWidth - 10) left = e.clientX - preview.offsetWidth - gap;
+  if (top + preview.offsetHeight > window.innerHeight - 10) top = e.clientY - preview.offsetHeight - gap;
+  preview.style.left = left + "px";
+  preview.style.top = top + "px";
+});
+
+// Init
+renderBoard();
+initDragListeners();
+
+function initDragListeners() {
+  const board = document.getElementById("board");
+  if (board.dataset.listenersReady === "1") return;
+  board.dataset.listenersReady = "1";
+
+  board.addEventListener("dragstart", e => {
+    const handle = e.target.closest(".card-drag");
+    if (handle) {
+      const card = handle.closest(".card");
+      if (!card) return;
+      dragCardId = card.dataset.id;
+      card.classList.add("dragging");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", dragCardId);
+    }
+
+    const head = e.target.closest(".column-head");
+    if (head) {
+      dragColPerson = head.dataset.person;
+      const col = head.closest(".column");
+      col.classList.add("dragging-col");
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", "col:" + dragColPerson);
+    }
+  });
+
+  board.addEventListener("dragend", e => {
+    const card = e.target.closest(".card");
+    if (card) { card.classList.remove("dragging"); card.draggable = false; }
+    dragCardId = null;
+    document.querySelectorAll(".card.drag-over").forEach(c => c.classList.remove("drag-over"));
+
+    if (e.target.closest(".column-head")) {
+      document.querySelectorAll(".column.dragging-col").forEach(c => c.classList.remove("dragging-col"));
+      dragColPerson = null;
+      document.querySelectorAll(".column.drag-over-col").forEach(c => c.classList.remove("drag-over-col"));
+    }
+  });
+
+  board.addEventListener("dragover", e => {
+    const card = e.target.closest(".card");
+    if (card && card.dataset.id !== dragCardId) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      document.querySelectorAll(".card.drag-over").forEach(c => c.classList.remove("drag-over"));
+      card.classList.add("drag-over");
+    }
+    if (e.target.closest(".column-body")) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+    }
+
+    const col = e.target.closest(".column");
+    if (col && col.dataset.person !== dragColPerson && dragColPerson) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      document.querySelectorAll(".column.drag-over-col").forEach(c => c.classList.remove("drag-over-col"));
+      col.classList.add("drag-over-col");
+    }
+  });
+
+  board.addEventListener("drop", e => {
+    // Card drop
+    const targetCard = e.target.closest(".card");
+    const col = e.target.closest(".column");
+    if (dragCardId && col && !(targetCard && targetCard.dataset.id === dragCardId)) {
+      e.preventDefault();
+      document.querySelectorAll(".card.drag-over").forEach(c => c.classList.remove("drag-over"));
+      const person = col.dataset.person;
+      const cards = [...col.querySelectorAll(".card")].filter(c => c.dataset.id !== dragCardId);
+      const targetIdx = targetCard ? cards.indexOf(targetCard) : cards.length;
+
+      const tasks = loadTasks();
+      const updates = cards.map((c, i) => ({
+        id: c.dataset.id,
+        sort_order: i < targetIdx ? i : i + 1,
+        person: person
+      }));
+      updates.push({ id: dragCardId, sort_order: Math.max(0, targetIdx), person: person });
+      for (const u of updates) {
+        const t = tasks.find(t => t.id === u.id);
+        if (t) { t.sort_order = u.sort_order; t.person = u.person; }
+      }
+      saveTasks(tasks);
+      dragCardId = null;
+      renderBoard().then(() => initDragListeners());
+    }
+
+    // Col drop
+    if (col && dragColPerson) {
+      e.preventDefault();
+      document.querySelectorAll(".column.drag-over-col").forEach(c => c.classList.remove("drag-over-col"));
+      const targetPerson = col.dataset.person;
+      if (dragColPerson !== targetPerson) {
+        const srcIdx = columnOrder.indexOf(dragColPerson);
+        const dstIdx = columnOrder.indexOf(targetPerson);
+        if (srcIdx !== -1 && dstIdx !== -1) {
+          columnOrder.splice(srcIdx, 1);
+          const adjustedDst = srcIdx < dstIdx ? dstIdx - 1 : dstIdx;
+          columnOrder.splice(adjustedDst, 0, dragColPerson);
+          saveConfig({ column_order: columnOrder });
+        }
+      }
+      dragColPerson = null;
+      renderBoard().then(() => initDragListeners());
+    }
+  });
+}
+</script>
+
+<script id="embeddedData" type="application/json">{"tasks":[],"config":{"column_order":[]}}</script>
+</body>
+</html>

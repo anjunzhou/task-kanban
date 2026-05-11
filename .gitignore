@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+tasks.json
+config.json
+.DS_Store
